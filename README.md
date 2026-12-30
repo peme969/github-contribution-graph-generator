@@ -41,7 +41,7 @@ Graphs are usually less than 5 minutes old. The first visit after a quiet spell 
 On your own computer:
 
 ```sh
-pip install -r api/requirements.txt pytest
+pip install -r requirements.txt pytest
 python -m pytest
 GITHUB_TOKEN=$(gh auth token) flask --app api.index run
 ```
@@ -52,3 +52,4 @@ GITHUB_TOKEN=$(gh auth token) flask --app api.index run
 - `api/github.py`: gets the numbers from GitHub
 - `api/svg.py`: draws the graph
 - `api/font.py`: the letters
+- `requirements.txt`: what Vercel installs. It has to stay in the main folder, or Vercel skips it and the API crashes.
