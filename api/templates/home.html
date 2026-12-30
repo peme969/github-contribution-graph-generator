@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contribution graph generator</title>
+<meta name="description" content="An API that draws a GitHub contribution graph as an SVG whose squares spell a word.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%2339d353' d='M0 0h2v2H0zM3 0h2v2H3zM6 0h2v2H6zM0 3h2v2H0zM6 3h2v2H6zM0 6h2v2H0z'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: dark; --page: #0d1117; --panel: #151b23; --line: #30363d; --ink: #e6edf3; --soft: #9da7b3; --go: #39d353; --go-ink: #04260f; --mark: #f5b041; }
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --page: #fff; --panel: #f3f5f7; --line: #d0d7de; --ink: #1f2328; --soft: #59636e; --go: #1f7a37; --go-ink: #fff; --mark: #8a5300; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1.05rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 54rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+h1 { margin: 0; font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+h2 { margin: 3rem 0 .75rem; font-size: 1.4rem; line-height: 1.25; }
+p { margin: .6rem 0; max-width: 42rem; }
+a { color: var(--go); }
+code, pre, output { font: .92em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { color: var(--mark); overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+
+#graph { display: block; width: 100%; aspect-ratio: 847 / 229; margin: 1.5rem 0 .5rem; }
+#problem { min-height: 1.6em; color: var(--mark); }
+form { padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.fields { display: flex; flex-wrap: wrap; gap: 1rem; }
+label { display: grid; gap: .3rem; flex: 1 1 8rem; font-weight: 600; }
+label.wide { flex-basis: 11rem; }
+input, select, button { min-height: 2.75rem; padding: .4rem .7rem; font: inherit; font-weight: 400; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
+select, input { width: 100%; }
+.address { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1.1rem; }
+output { flex: 1 1 18rem; color: var(--mark); overflow-wrap: anywhere; }
+button { padding: .4rem 1.1rem; font-weight: 650; color: var(--go-ink); background: var(--go); border-color: var(--go); cursor: pointer; }
+button:hover { filter: brightness(1.1); }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .7rem 1rem .7rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { color: var(--soft); font-weight: 600; }
+td:first-child { white-space: nowrap; }
+pre { margin: .75rem 0; padding: 1rem; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+@media (max-width: 600px) {
+  thead { display: none; }
+  tr { display: block; padding: .8rem 0; border-bottom: 1px solid var(--line); }
+  td { display: block; padding: .1rem 0; border: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Contribution graph generator</h1>
+  <p>This API draws a GitHub contribution graph as an SVG. The squares fly together to spell a word, then go back to their days.</p>
+
+  <img id="graph" src="/graph/{{ users[0] }}" alt="Contribution graph with the options picked below">
+  <p id="problem" role="status"></p>
+
+  <form id="try">
+    <div class="fields">
+      <label>Account
+        <select name="user">{% for user in users %}<option>{{ user }}</option>{% endfor %}</select>
+      </label>
+      <label class="wide">Year
+        <select name="year"><option value="">Last 12 months</option></select>
+      </label>
+      <label>Word
+        <input name="text" maxlength="{{ max_length }}" placeholder="PEME" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Theme
+        <select name="theme">{% for theme in themes %}<option>{{ theme }}</option>{% endfor %}</select>
+      </label>
+      <label>Animation
+        <select name="animate"><option value="">On</option><option value="0">Off</option></select>
+      </label>
+    </div>
+    <div class="address">
+      <output id="address">{{ base }}/graph/{{ users[0] }}</output>
+      <button type="button" id="copy">Copy address</button>
+    </div>
+  </form>
+
+  <h2>Use it</h2>
+  <p>Put the address in an image tag, in a README or on any page:</p>
+  <pre>&lt;img src="{{ base }}/graph/{{ users[0] }}" alt="My GitHub contributions"&gt;</pre>
+
+  <h2>Options for <code>/graph/&lt;username&gt;</code></h2>
+  <table>
+    <thead><tr><th>Option</th><th>Values</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>year</code></td><td>2008 to {{ this_year }}</td><td>Shows one calendar year. Leave it out for the last 12 months.</td></tr>
+      <tr><td><code>text</code></td><td>Up to {{ max_length }} letters, digits, spaces, <code>!</code> <code>?</code> or <code>-</code></td><td>The word to spell. Words of up to 4 characters are drawn big. Normally <code>PEME</code>.</td></tr>
+      <tr><td><code>theme</code></td><td>{% for theme in themes %}<code>{{ theme }}</code>{% if not loop.last %} or {% endif %}{% endfor %}</td><td>The colors. Normally <code>dark</code>.</td></tr>
+      <tr><td><code>animate</code></td><td><code>0</code></td><td>Turns the animation off.</td></tr>
+    </tbody>
+  </table>
+  <p>Join options with <code>&amp;</code>, like <code>?year=2025&amp;text=HELLO!&amp;theme=light</code>.</p>
+
+  <h2>Other addresses</h2>
+  <table>
+    <thead><tr><th>Address</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td><code>/custom/&lt;username&gt;</code></td><td>A still graph in your own colors, for this calendar year or the <code>year</code> you add. Send the colors as JSON with POST.</td></tr>
+      <tr><td><code>/graph/years/&lt;username&gt;</code></td><td>The years since the account was made, as JSON.</td></tr>
+    </tbody>
+  </table>
+  <p><code>grade0</code> is a day without contributions and <code>grade4</code> is the busiest. Any you leave out stay green.</p>
+  <pre>curl -X POST {{ base }}/custom/{{ users[0] }} \
+  -H "Content-Type: application/json" \
+  -d '{"palette": {
+    "grade0": "#282a36",
+    "grade1": "#44475a",
+    "grade2": "#6272a4",
+    "grade3": "#bd93f9",
+    "grade4": "#ff79c6"
+  }}'</pre>
+
+  <h2>Errors</h2>
+  <table>
+    <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>400</code></td><td>An option isn't valid. The reply says which one.</td></tr>
+      <tr><td><code>401</code></td><td>This copy doesn't draw that account.</td></tr>
+      <tr><td><code>502</code></td><td>GitHub didn't answer. Try again in a minute.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Your own account</h2>
+  <p>This copy only draws {% for user in users %}{% if not loop.first %}{% if loop.last %} and {% else %}, {% endif %}{% endif %}{{ user }}{% endfor %}. To draw yours, <a href="https://github.com/peme969/github-contribution-graph-generator#run-your-own">run your own copy</a>.</p>
+</main>
+<script>
+  var form = document.getElementById("try"), graph = document.getElementById("graph");
+  var address = document.getElementById("address"), problem = document.getElementById("problem"), copy = document.getElementById("copy");
+
+  function path() {
+    var query = [];
+    ["year", "text", "theme", "animate"].forEach(function (name) {
+      var value = form.elements[name].value.trim();
+      if (value && !(name === "theme" && value === "dark")) query.push(name + "=" + encodeURIComponent(value));
+    });
+    return "/graph/" + form.elements.user.value + (query.length ? "?" + query.join("&") : "");
+  }
+  function showAddress() { address.textContent = location.origin + path(); }
+  function draw() {
+    showAddress();
+    if (graph.getAttribute("src") === path()) return;
+    problem.textContent = "";
+    graph.src = path();
+  }
+  function loadYears() {
+    var user = form.elements.user.value, select = form.elements.year;
+    fetch("/graph/years/" + user).then(function (r) { return r.json(); }).then(function (data) {
+      if (user !== form.elements.user.value) return;
+      var picked = select.value;
+      select.length = 1;
+      data.years_in_git.reverse().forEach(function (year) { select.add(new Option(year, year)); });
+      select.value = data.years_in_git.indexOf(Number(picked)) < 0 ? "" : picked;
+      draw();
+    }).catch(function () {});
+  }
+
+  form.addEventListener("input", showAddress);
+  form.addEventListener("change", function (e) { draw(); if (e.target.name === "user") loadYears(); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); draw(); });
+  graph.addEventListener("error", function () {
+    // Ask again as text, because an image can't say what went wrong
+    fetch(graph.src).then(function (r) { return r.ok ? "" : r.text(); })
+      .then(function (text) { problem.textContent = text; }, function () { problem.textContent = "The graph didn't load. Try again in a minute."; });
+  });
+  copy.addEventListener("click", function () {
+    navigator.clipboard.writeText(address.textContent).then(function () { copy.textContent = "Copied"; }, function () { copy.textContent = "Select it to copy"; });
+    setTimeout(function () { copy.textContent = "Copy address"; }, 1800);
+  });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) form.elements.animate.value = "0";
+  draw();
+  loadYears();
+</script>
+</body>
+</html>

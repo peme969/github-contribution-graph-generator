@@ -4,7 +4,7 @@ A small Flask API that draws a GitHub contribution graph as an SVG. The squares 
 
 ![My contribution graph](https://github-contribution-graph-generator.vercel.app/graph/peme969)
 
-Works only for `peme969` and `zmushtare`. To draw your own graph, [run your own copy](#run-your-own).
+[Try the options](https://github-contribution-graph-generator.vercel.app/) on the home page. Works only for `peme969` and `zmushtare`. To draw your own graph, [run your own copy](#run-your-own).
 
 ## Usage
 
@@ -19,7 +19,7 @@ Put this in a README or on a page:
 | `/graph/<username>` | The animated graph for the last 12 months |
 | `/custom/<username>` | A still graph for this calendar year. POST `{"palette": {"grade0": "#151b23", ... "grade4": "#39d353"}}` to pick the colors. [github-contributions-graphs](https://github.com/peme969/github-contributions-graphs) uses this. |
 | `/graph/years/<username>` | JSON list of the years since the account was made |
-| `/` | A line of text if the API is running |
+| `/` | A guide with a form to try the options |
 
 Options for `/graph`:
 
@@ -52,4 +52,5 @@ GITHUB_TOKEN=$(gh auth token) flask --app api.index run
 - `api/github.py`: gets the numbers from GitHub
 - `api/svg.py`: draws the graph
 - `api/font.py`: the letters
+- `api/templates/home.html`: the guide on the home page
 - `requirements.txt`: what Vercel installs. It has to stay in the main folder, or Vercel skips it and the API crashes.
