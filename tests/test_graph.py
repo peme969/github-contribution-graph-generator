@@ -43,6 +43,13 @@ def test_last_12_months_is_the_default(client):
     assert client.asked == [None, 2025]
 
 
+def test_home_page_explains_every_option(client):
+    page = client.get("/")
+    assert page.status_code == 200 and page.mimetype == "text/html"
+    for word in ("year", "text", "theme", "animate", "/custom/", "/graph/years/", *svg.THEMES, *index.ALLOWED_USERS):
+        assert word in page.text
+
+
 def test_one_visitors_word_does_not_stay_for_the_next(client):
     before = client.get("/graph/peme969").data
     assert client.get("/graph/peme969?text=ZEBRA").data != before

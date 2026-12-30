@@ -3,7 +3,7 @@ import os
 import re
 
 import requests
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, jsonify, render_template, request
 
 from api import font, github, svg
 
@@ -33,7 +33,7 @@ def wanted_year():
     if not value:
         return None
     this_year = dt.date.today().year
-    if not value.isdigit() or not 2008 <= int(value) <= this_year + 1:
+    if not value.isdigit() or not 2008 <= int(value) <= this_year:
         raise BadRequest(f"year has to be between 2008 and {this_year}")
     return int(value)
 
@@ -51,7 +51,15 @@ def image(content, keep=True):
 
 @app.get("/")
 def home():
-    return "✅ Contribution Graph API is running. Use /graph/<username>"
+    """The guide, with a form to try the options."""
+    return render_template(
+        "home.html",
+        base=f"https://{request.host}",
+        users=ALLOWED_USERS,
+        themes=list(svg.THEMES),
+        max_length=font.MAX_LENGTH,
+        this_year=dt.date.today().year,
+    )
 
 
 @app.get("/graph/<username>")
@@ -90,7 +98,9 @@ def custom(username):
 @app.get("/graph/years/<username>")
 def years(username):
     first, this_year = github.first_year(username, account(username)), dt.date.today().year
-    return jsonify(total=this_year - first, years_in_git=list(range(first, this_year + 1)))
+    response = jsonify(total=this_year - first, years_in_git=list(range(first, this_year + 1)))
+    response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=3600"
+    return response
 
 
 @app.errorhandler(BadRequest)
